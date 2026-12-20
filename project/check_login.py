@@ -6,10 +6,11 @@ import ssl
 
 from email_validator import validate_email, EmailNotValidError
 
-# შენი Gmail და "App Password" (არა ჩვეულებრივი პაროლი!)
 import os
-SENDER = "ladomosiashvili123789@gmail.com"
-APP_PASSWORD = "eicq dcbb ksgt nvzd"
+from dotenv import load_dotenv
+load_dotenv()
+SENDER = os.getenv("GMAIL_SENDER", "").strip()
+APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD", "").replace(" ", "").strip()
 
 
 # ---------- პაროლის შემოწმება ----------
