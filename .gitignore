@@ -1,0 +1,8 @@
+@"
+.env
+project/.env
+.venv/
+__pycache__/
+*.pyc
+*.db
+"@ | Set-Content .gitignore
