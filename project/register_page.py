@@ -16,9 +16,9 @@ def register_page(page: ft.Page, on_back):
             filled = True,
             height = 52,
             text_size = 14,
-            border_color = ft.Colors.with_opacity(0.12, ft.Colors.WHITE),
-            bgcolor = ft.Colors.with_opacity(0.08, ft.Colors.WHITE),
-            border=ft.Colors.INDIGO_300,
+            border_color = ft.Colors.with_opacity(0.12, "#E8E4D9"),
+            bgcolor = ft.Colors.with_opacity(0.08, "#E8E4D9"),
+            border="#C99D4E",
         )
     
     nick_name = make_field("სახელი", ft.Icons.PERSON_OUTLINED)
@@ -86,7 +86,7 @@ def register_page(page: ft.Page, on_back):
         register_btn.disabled = True
         register_btn.content = ft.Row(
             [
-                ft.ProgressRing(width=18, height=18, stroke_width=2, color=ft.Colors.WHITE),
+                ft.ProgressRing(width=18, height=18, stroke_width=2, color="#F4F1E8"),
                 ft.Text("იგზავნება...", size=15, weight=ft.FontWeight.BOLD),
             ],
             alignment=ft.MainAxisAlignment.CENTER,
@@ -135,8 +135,8 @@ def register_page(page: ft.Page, on_back):
         height = 48,
         width = float("inf"),
         style = ft.ButtonStyle(
-            bgcolor = ft.Colors.INDIGO_500,
-            color = ft.Colors.WHITE,
+            bgcolor = "#4A7C44",
+            color = "#F4F1E8",
             shape = ft.RoundedRectangleBorder(radius=14)
         ),
     )
@@ -144,9 +144,9 @@ def register_page(page: ft.Page, on_back):
     # ----- უკან დაბრუნების ღილაკი ------
     back_row = ft.Row(
         [
-            ft.Text("უკვე გაქვს ანგარიში?", size = 13, color=ft.Colors.GREEN_400),
+            ft.Text("უკვე გაქვს ანგარიში?", size = 13, color="#A8AE9F"),
             ft.TextButton(
-                content = ft.Text("შესვლა", size = 13, color = (ft.Colors.INDIGO_200)),
+                content = ft.Text("შესვლა", size = 13, color = ("#D8B064")),
                 on_click = lambda e: on_back(),
                 style = ft.ButtonStyle(
                     padding=ft.Padding.symmetric(horizontal=4, vertical=0)
@@ -162,14 +162,14 @@ def register_page(page: ft.Page, on_back):
         width = 400,
         padding = ft.Padding.symmetric(horizontal=20, vertical=26),
         border_radius = 24,
-        bgcolor = ft.Colors.with_opacity(0.14, ft.Colors.WHITE),
+        bgcolor = ft.Colors.with_opacity(0.14, "#DCE2D0"),
         shadow = ft.BoxShadow(
             blur_radius = 36,
-            color = ft.Colors.with_opacity(0.45, ft.Colors.BLACK)
+            color = ft.Colors.with_opacity(0.45, "#050806")
         ),
         content=ft.Column(
             [
-                ft.Icon(ft.Icons.PERSON_ADD, size=56, color=ft.Colors.INDIGO_200),
+                ft.Icon(ft.Icons.PERSON_ADD, size=56, color="#D8B064"),
                 ft.Text(
                     "ახალი ანგარიში",
                     size=20,
@@ -179,7 +179,7 @@ def register_page(page: ft.Page, on_back):
                 ft.Text(
                     "შეავსე მონაცემები რეგისტრაციისთვის",
                     size=13,
-                    color=ft.Colors.GREY_400,
+                    color="#A8AE9F",
                     text_align=ft.TextAlign.CENTER,
                 ),
                 ft.Container(height=4),
@@ -204,7 +204,7 @@ def register_page(page: ft.Page, on_back):
         gradient=ft.LinearGradient(
             begin=ft.Alignment(-1, -1),
             end=ft.Alignment(1, 1),
-            colors=[ft.Colors.INDIGO_900, ft.Colors.PURPLE_900, ft.Colors.BLACK],
+            colors=["#1F3322", "#142420", "#0B100C"],
         ),
         content=ft.Column(
             [card],

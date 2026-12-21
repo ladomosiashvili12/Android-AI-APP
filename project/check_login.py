@@ -50,8 +50,10 @@ def generate_code():
 
 
 # ---------- კოდის გაგზავნა მეილზე ----------
-# აბრუნებს True-ს, თუ გაიგზავნა, და False-ს, თუ ვერ გაიგზავნა
-def send_code(to_email, code):
+# აბრუნებს True-ს, თუ გაიგზავნა, და False-ს, თუ ვერ გაიგზავნა.
+# subject და body არასავალდებულოა: რეგისტრაციისთვის იყენებს ნაგულისხმევ ტექსტს,
+# ხოლო პაროლის აღდგენისთვის შეგვიძლია გადავცეთ საკუთარი სათაური და შინაარსი.
+def send_code(to_email, code, subject="ვერიფიკაციის კოდი", body=None):
     sender = os.getenv("GMAIL_SENDER", SENDER).strip()
     app_password = os.getenv("GMAIL_APP_PASSWORD", APP_PASSWORD).replace(" ", "").strip()
     recipient = to_email.strip().lower()
@@ -61,10 +63,10 @@ def send_code(to_email, code):
         return False
 
     msg = EmailMessage()
-    msg["Subject"] = "ვერიფიკაციის კოდი"
+    msg["Subject"] = subject
     msg["From"] = sender
     msg["To"] = recipient
-    msg.set_content(f"თქვენი ვერიფიკაციის კოდია: {code}")
+    msg.set_content(body if body is not None else f"თქვენი ვერიფიკაციის კოდია: {code}")
 
     context = ssl.create_default_context()
 
@@ -92,7 +94,8 @@ def send_code(to_email, code):
 
 
 # ---------- კოდის ასინქრონული გაგზავნა ----------
-# უშვებს send_code()-ს ცალკე ნაკადში, რომ Flet UI არ გაიყინოს
-async def send_code_async(to_email, code):
-    return await asyncio.to_thread(send_code, to_email, code)
+# უშვებს send_code()-ს ცალკე ნაკადში, რომ Flet UI არ გაიყინოს.
+# ასევე იღებს არასავალდებულო subject და body პარამეტრებს პაროლის აღდგენის მეილისთვის.
+async def send_code_async(to_email, code, subject="ვერიფიკაციის კოდი", body=None):
+    return await asyncio.to_thread(send_code, to_email, code, subject, body)
 

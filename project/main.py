@@ -2,6 +2,8 @@ import flet as ft
 import customer_db as db
 from register_page import register_page 
 from main_window import main_window 
+# პაროლის აღდგენის გვერდის იმპორტი
+from forgot_password_page import forgot_password_page
 from customer_db import check_login
 
 def main(page: ft.Page):
@@ -9,7 +11,52 @@ def main(page: ft.Page):
     page.title = "Log in"                    # ფანჯრის სათაური
     page.theme_mode = ft.ThemeMode.DARK      # მუქი თემა
     page.padding = 0                         # გვერდის ზედმეტი დაშორებები გამორთულია
-    page.bgcolor = ft.Colors.BLACK           # გვერდის ფონი შავია
+    page.bgcolor = "#0B100C"                 # გვერდის ფონი მუქი ტყისფერია
+
+    # Persistent session storage (Remember Me — 30 days)
+    SESSION_TOKEN_KEY = "auth_session_token"
+    prefs = ft.SharedPreferences()
+    active_session = {"token": None}
+
+    async def persist_token(token: str):
+        try:
+            await prefs.set(SESSION_TOKEN_KEY, token)
+        except Exception:
+            pass
+
+    async def remove_stored_token():
+        try:
+            stored = await prefs.get(SESSION_TOKEN_KEY)
+            if stored and stored != active_session["token"]:
+                db.delete_session(stored)
+                await prefs.remove(SESSION_TOKEN_KEY)
+            elif not active_session["token"]:
+                await prefs.remove(SESSION_TOKEN_KEY)
+        except Exception:
+            pass
+
+    async def restore_session():
+        try:
+            token = await prefs.get(SESSION_TOKEN_KEY)
+        except Exception:
+            return
+        if not token or background not in page.controls:
+            return
+        user = db.get_user_by_session(token)
+        if user is None:
+            try:
+                await prefs.remove(SESSION_TOKEN_KEY)
+            except Exception:
+                pass
+            return
+        active_session["token"] = token
+        remember_value.value = True
+        main_window(
+            page,
+            go_back,
+            user_name=user["name"],
+            user_email=user["email"],
+        )
 
     # ---------- ველები ----------
 
@@ -30,11 +77,11 @@ def main(page: ft.Page):
             height=52,                        # სიმაღლე
             text_size=14,                     # ტექსტის ზომა
             # ჩარჩოს ფერი: თეთრი, 12% გამჭვირვალობით
-            border_color=ft.Colors.with_opacity(0.12, ft.Colors.WHITE),
-            # ველის ფონი: თეთრი, 8% გამჭვირვალობით
-            bgcolor=ft.Colors.with_opacity(0.08, ft.Colors.WHITE),
+            border_color=ft.Colors.with_opacity(0.12, "#E8E4D9"),
+            # ველის ფონი: თბილი ნათელი ტონი, 8% გამჭვირვალობით
+            bgcolor=ft.Colors.with_opacity(0.08, "#E8E4D9"),
             # ჩარჩოს ფერი, როცა ველზე დაწკაპებულია
-            border=ft.Colors.INDIGO_300,
+            border="#C99D4E",
         )
 
     # ელ-ფოსტის ველი (ჩვეულებრივი ტექსტის ველი)
@@ -45,8 +92,8 @@ def main(page: ft.Page):
     # "დამიმახსოვრე" ჩექბოქსი. value=False ნიშნავს, რომ თავიდან მონიშნული არ არის
     remember_value = ft.Checkbox(
         value=False,
-        # მონიშნულ მდგომარეობაში (SELECTED) ფერი იქნება ინდიგო
-        fill_color={ft.ControlState.SELECTED: ft.Colors.INDIGO_400},
+        # მონიშნულ მდგომარეობაში (SELECTED) ფერი იქნება ტყის მწვანე
+        fill_color={ft.ControlState.SELECTED: "#4A7C44"},
     )
 
     # ხაზი, სადაც მარცხნივ არის "დამიმახსოვრე", მარჯვნივ "დაგავიწყდა პაროლი?"
@@ -72,10 +119,12 @@ def main(page: ft.Page):
                 content=ft.Text(
                     "დაგავიწყდა პაროლი?",
                     size=11.5,
-                    color=ft.Colors.INDIGO_200,
+                    color="#D8B064",
                     max_lines=1,
                     no_wrap=True,                           # ტექსტი არ გადავიდეს ახალ ხაზზე
                 ),
+                # ღილაკზე დაჭერისას იხსნება პაროლის აღდგენის გვერდი
+                on_click=lambda e: open_forgot_password(e),
                 style=ft.ButtonStyle(
                     # ღილაკის შიდა დაშორებები მინიმალურია, რომ ადგილი დაიზოგოს
                     padding=ft.Padding.symmetric(horizontal=2, vertical=0),
@@ -98,6 +147,15 @@ def main(page: ft.Page):
             page.show_dialog(ft.SnackBar(ft.Text("მეილი ან პაროლი არასწორია")))
         else:
             user = db.get_user(user_email)
+            if remember_value.value and user:
+                token = db.create_session(user["id"], days=30)
+                active_session["token"] = token
+                page.run_task(persist_token, token)
+            else:
+                if active_session["token"]:
+                    db.delete_session(active_session["token"])
+                    active_session["token"] = None
+                page.run_task(remove_stored_token)
             password.value = ""
             main_window(
                 page,
@@ -115,8 +173,8 @@ def main(page: ft.Page):
         width=float("inf"),
         on_click=on_login_click,       
         style=ft.ButtonStyle(
-            bgcolor=ft.Colors.INDIGO_500,        # ღილაკის ფონის ფერი
-            color=ft.Colors.WHITE,               # ტექსტის ფერი
+            bgcolor="#4A7C44",                   # ღილაკის ფონის ფერი
+            color="#F4F1E8",                     # ტექსტის ფერი
             shape=ft.RoundedRectangleBorder(radius=14),  
         ),
     )
@@ -128,16 +186,16 @@ def main(page: ft.Page):
             expand=True,                         # ორი ღილაკი სივრცეს თანაბრად გაინაწილებს
             height=44,
             border_radius=12,
-            bgcolor=ft.Colors.with_opacity(0.06, ft.Colors.WHITE),
+            bgcolor=ft.Colors.with_opacity(0.06, "#E8E4D9"),
             # ჩარჩო; hasattr შემოწმება იცავს კოდს, თუ Flet-ის ვერსიაში ft.Border არ არსებობს
-            border=ft.Border.all(1, ft.Colors.with_opacity(0.18, ft.Colors.WHITE))
+            border=ft.Border.all(1, ft.Colors.with_opacity(0.18, "#D4DAC8"))
             if hasattr(ft, "Border")
             else None,
             alignment=ft.Alignment(0, 0),        # შიგთავსი ზუსტად ცენტრში
             ink=True,                            # დაჭერისას ტალღის ეფექტი
             content=ft.Row(
                 [
-                    ft.Icon(icon, size=18, color=ft.Colors.WHITE),
+                    ft.Icon(icon, size=18, color="#E8E4D9"),
                     ft.Text(text, size=13, weight=ft.FontWeight.W_500),
                 ],
                 alignment=ft.MainAxisAlignment.CENTER,
@@ -148,6 +206,11 @@ def main(page: ft.Page):
         # ---------- გვერდების გადართვა ----------
     def go_back():
         # რეგისტრაციის ან მთავარი გვერდიდან შესვლის გვერდზე დაბრუნება
+        if active_session["token"]:
+            db.delete_session(active_session["token"])
+            active_session["token"] = None
+            page.run_task(remove_stored_token)
+        remember_value.value = False
         page.title = "Log in"
         page.clean()
         page.add(background)
@@ -156,18 +219,22 @@ def main(page: ft.Page):
         # შესვლის გვერდიდან რეგისტრაციის გვერდზე გადასვლა
         register_page(page, go_back)
 
+    def open_forgot_password(e):
+        # შესვლის გვერდიდან პაროლის აღდგენის გვერდზე გადასვლა
+        forgot_password_page(page, go_back)
+
 
     # დამხმარე ფუნქცია: თხელი ჰორიზონტალური ხაზი (1 პიქსელის სიმაღლის კონტეინერი)
     def make_line():
         return ft.Container(
             height=1,
             expand=True,                         # დაიკავოს ხელმისაწვდომი სიგანე
-            bgcolor=ft.Colors.with_opacity(0.18, ft.Colors.WHITE),
+            bgcolor=ft.Colors.with_opacity(0.18, "#D4DAC8"),
         )
 
     # გამყოფი: ხაზი — "ან" — ხაზი
     divider = ft.Row(
-        [make_line(), ft.Text("ან", size=12, color=ft.Colors.GREY_400), make_line()],
+        [make_line(), ft.Text("ან", size=12, color="#A8AE9F"), make_line()],
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         spacing=10,
     )
@@ -180,20 +247,20 @@ def main(page: ft.Page):
         width=400,                               # ბარათის სიგანე
         padding=ft.Padding.symmetric(horizontal=20, vertical=26),  # შიდა დაშორებები
         border_radius=24,
-        bgcolor=ft.Colors.with_opacity(0.14, ft.Colors.WHITE),     # ნახევრად გამჭვირვალე ფონი
-        border=ft.Border.all(1, ft.Colors.with_opacity(0.16, ft.Colors.WHITE))
+        bgcolor=ft.Colors.with_opacity(0.14, "#DCE2D0"),     # ნახევრად გამჭვირვალე ფონი
+        border=ft.Border.all(1, ft.Colors.with_opacity(0.16, "#DCE2D0"))
         if hasattr(ft, "Border")
         else None,
         # ჩრდილი ბარათის გარშემო
         shadow=ft.BoxShadow(
             blur_radius=36,
-            color=ft.Colors.with_opacity(0.45, ft.Colors.BLACK),
+            color=ft.Colors.with_opacity(0.45, "#050806"),
         ),
         # ბარათის შიგთავსი: ვერტიკალური სვეტი, ელემენტები ზემოდან ქვემოთ
         content=ft.Column(
             [
                 # ზედა დიდი ხატულა (ანგარიშის ხატი)
-                ft.Icon(ft.Icons.ACCOUNT_CIRCLE, size=56, color=ft.Colors.INDIGO_200),
+                ft.Icon(ft.Icons.ACCOUNT_CIRCLE, size=56, color="#D8B064"),
                 # მისალმების სათაური
                 ft.Text(
                     "კეთილი იყოს შენი მობრძანება",
@@ -205,7 +272,7 @@ def main(page: ft.Page):
                 ft.Text(
                     "შედი შენს ანგარიშში",
                     size=13,
-                    color=ft.Colors.GREY_400,
+                    color="#A8AE9F",
                     text_align=ft.TextAlign.CENTER,
                 ),
                 ft.Container(height=4),          # პატარა ცარიელი ადგილი (დაშორებისთვის)
@@ -226,10 +293,10 @@ def main(page: ft.Page):
                 # (რეგისტრაციის ღილაკს ჯერ on_click არ აქვს)
                 ft.Row(
                     [
-                        ft.Text("არ გაქვს ანგარიში?", size=13, color=ft.Colors.GREY_400),
+                        ft.Text("არ გაქვს ანგარიში?", size=13, color="#A8AE9F"),
                         ft.TextButton(
                             content=ft.Text(
-                                "რეგისტრაცია", size=13, color=ft.Colors.INDIGO_200
+                                "რეგისტრაცია", size=13, color="#D8B064"
                             ),
                             on_click=open_register,
                             style=ft.ButtonStyle(
@@ -257,7 +324,7 @@ def main(page: ft.Page):
         gradient=ft.LinearGradient(
             begin=ft.Alignment(-1, -1),
             end=ft.Alignment(1, 1),
-            colors=[ft.Colors.INDIGO_900, ft.Colors.PURPLE_900, ft.Colors.BLACK],
+            colors=["#1F3322", "#142420", "#0B100C"],
         ),
         # ბარათი სვეტშია ჩადებული, რომ პატარა ეკრანზე (ან კლავიატურის გამოჩენისას)
         # შეიძლებოდეს გადახვევა (scroll)
@@ -272,6 +339,7 @@ def main(page: ft.Page):
 
     # ბოლოს მთელ ფონს (და მასში ბარათს) ვამატებთ გვერდზე, რომ ეკრანზე გამოჩნდეს
     page.add(background)
+    page.run_task(restore_session)
 
 
 # აპის გაშვება: Flet-ს ვეუბნებით, რომ main ფუნქცია გაუშვას

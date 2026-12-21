@@ -1,6 +1,8 @@
 import sqlite3
 import hashlib
 import os
+import secrets
+from datetime import datetime, timedelta, timezone
 
 db_name = "customers.db"
 
@@ -18,6 +20,15 @@ def init_db():
             password TEXT not null,
             salt TEXT not null,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        conn.execute("""
+            create table if not exists sessions (
+            token_hash TEXT primary key,
+            user_id integer not null,
+            expires_at TEXT not null,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            foreign key (user_id) references customers(id) on delete cascade
             )
         """)
 
@@ -77,6 +88,82 @@ def get_user(email):
         "email": row[2],
         "created_at": row[3],
     }
+
+# Hash session token before storing it in the database
+def _hash_token(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+# Create a persistent session token valid for the given number of days
+def create_session(user_id, days=30):
+    token = secrets.token_urlsafe(32)
+    token_hash = _hash_token(token)
+    now = datetime.now(timezone.utc)
+    expires_at = (now + timedelta(days=days)).isoformat()
+    with get_connection() as conn:
+        conn.execute("delete from sessions where expires_at <= ?", (now.isoformat(),))
+        conn.execute(
+            "insert into sessions(token_hash, user_id, expires_at) values (?, ?, ?)",
+            (token_hash, user_id, expires_at),
+        )
+    return token
+
+# Return public user info for a valid, non-expired session token
+def get_user_by_session(token):
+    if not token:
+        return None
+    token_hash = _hash_token(token)
+    with get_connection() as conn:
+        row = conn.execute(
+            """
+            select s.expires_at, c.id, c.name, c.email, c.created_at
+            from sessions s
+            join customers c on c.id = s.user_id
+            where s.token_hash = ?
+            """,
+            (token_hash,),
+        ).fetchone()
+    if row is None:
+        return None
+    expires_at = datetime.fromisoformat(row[0])
+    if expires_at <= datetime.now(timezone.utc):
+        delete_session(token)
+        return None
+    return {
+        "id": row[1],
+        "name": row[2],
+        "email": row[3],
+        "created_at": row[4],
+    }
+
+# Delete a stored session token (used on logout or expiration)
+def delete_session(token):
+    if not token:
+        return
+    token_hash = _hash_token(token)
+    with get_connection() as conn:
+        conn.execute("delete from sessions where token_hash = ?", (token_hash,))
+
+# მომხმარებლის პაროლის განახლება ახალი salt-ითა და ჰეშით.
+# პაროლის შეცვლის შემდეგ შლის ამ მომხმარებლის ყველა ძველ სესიას (Remember Me ტოკენებს).
+def update_password(email, new_password):
+    normalized_email = email.strip().lower()
+    salt = os.urandom(16).hex()
+    password_hash = hash_password(new_password, salt)
+    with get_connection() as conn:
+        cursor = conn.execute(
+            "update customers set password = ?, salt = ? where email = ?",
+            (password_hash, salt, normalized_email),
+        )
+        if cursor.rowcount > 0:
+            conn.execute(
+                """
+                delete from sessions
+                where user_id = (select id from customers where email = ?)
+                """,
+                (normalized_email,),
+            )
+            return True
+    return False
 
 def reset_database():
     """წაშლის ბაზას და შექმნის ახალს"""
