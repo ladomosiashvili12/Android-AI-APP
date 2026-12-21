@@ -62,10 +62,27 @@ def email_exists(email):
         ).fetchone()
     return row is not None
 
+# Return basic public profile info without password or salt
+def get_user(email):
+    with get_connection() as conn:
+        row = conn.execute(
+            "select id, name, email, created_at from customers where email = ?",
+            (email.strip().lower(),),
+        ).fetchone()
+    if row is None:
+        return None
+    return {
+        "id": row[0],
+        "name": row[1],
+        "email": row[2],
+        "created_at": row[3],
+    }
+
 def reset_database():
     """წაშლის ბაზას და შექმნის ახალს"""
     if os.path.exists(db_name):
         os.remove(db_name)
     init_db()
 
+# reset_database()
 init_db()  # ბაზის ინიციალიზაცია, თუ ის არ არსებობს

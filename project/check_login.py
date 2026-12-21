@@ -1,3 +1,4 @@
+import asyncio
 import re
 import secrets
 import smtplib
@@ -88,4 +89,10 @@ def send_code(to_email, code):
             print(f"მეილის გაგზავნის შეცდომა ({mode}): {type(e).__name__}: {e}")
 
     return False
+
+
+# ---------- კოდის ასინქრონული გაგზავნა ----------
+# უშვებს send_code()-ს ცალკე ნაკადში, რომ Flet UI არ გაიყინოს
+async def send_code_async(to_email, code):
+    return await asyncio.to_thread(send_code, to_email, code)
 

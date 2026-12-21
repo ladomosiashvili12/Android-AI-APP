@@ -93,10 +93,18 @@ def main(page: ft.Page):
         if not email.value or not password.value:
             page.show_dialog(ft.SnackBar(ft.Text("გთხოვთ შეავსოთ ყველა ველი")))
             return
-        if not db.check_login(email.value.strip().lower(), password.value):
+        user_email = email.value.strip().lower()
+        if not db.check_login(user_email, password.value):
             page.show_dialog(ft.SnackBar(ft.Text("მეილი ან პაროლი არასწორია")))
         else:
-            main_window(page, go_back)
+            user = db.get_user(user_email)
+            password.value = ""
+            main_window(
+                page,
+                go_back,
+                user_name=user["name"] if user else None,
+                user_email=user["email"] if user else user_email,
+            )
 
 
     # ---------- ღილაკები ----------
@@ -139,7 +147,8 @@ def main(page: ft.Page):
 
         # ---------- გვერდების გადართვა ----------
     def go_back():
-        # რეგისტრაციის გვერდიდან შესვლის გვერდზე დაბრუნება
+        # რეგისტრაციის ან მთავარი გვერდიდან შესვლის გვერდზე დაბრუნება
+        page.title = "Log in"
         page.clean()
         page.add(background)
 

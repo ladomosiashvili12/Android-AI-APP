@@ -1,5 +1,5 @@
 import flet as ft
-from check_login import check_password, check_email, generate_code, send_code
+from check_login import check_password, check_email, generate_code, send_code_async
 from main_window import main_window
 from customer_db import register_user, email_exists
 
@@ -27,7 +27,7 @@ def register_page(page: ft.Page, on_back):
     confirm = make_field("გაიმეორე პაროლი", ft.Icons.LOCK_OUTLINED, password=True, reveal=True)
     code_field = make_field("ვერიფიკაციის კოდი", ft.Icons.LOCK_OUTLINE)
     code_field.visible = False
-    sent = {"code": None}
+    sent = {"code": None, "name": None, "email": None, "password": None}
 
 
     def on_register_click(e):
@@ -38,9 +38,14 @@ def register_page(page: ft.Page, on_back):
         if sent["code"] is not None:
             if code_field.value == sent["code"]:
                 # აქ მერე ბაზაში შევინახავთ მომხმარებელს
-                if register_user(nick_name.value, email.value.strip().lower(), password.value):
+                if register_user(sent["name"], sent["email"], sent["password"]):
                     page.show_dialog(ft.SnackBar(ft.Text("რეგისტრაცია წარმატებულია ✅")))
-                    main_window(page, lambda: register_page(page, on_back))  # მთავარი ფანჯრის გახსნა
+                    main_window(
+                        page,
+                        on_back,
+                        user_name=sent["name"],
+                        user_email=sent["email"],
+                    )  # მთავარი ფანჯრის გახსნა
                 else:
                     page.show_dialog(ft.SnackBar(ft.Text("რეგისტრაციის შეცდომა")))
             else:
@@ -68,19 +73,60 @@ def register_page(page: ft.Page, on_back):
             page.show_dialog(ft.SnackBar(ft.Text(result)))
             return
 
-        # კოდის გაგზავნა მეილზე
+        # კოდის გაგზავნა მეილზე (UI რომ არ გაიყინოს, იგზავნება ფონურად)
+        pending_name = nick_name.value
+        pending_email = email.value.strip().lower()
+        pending_password = password.value
         code = generate_code()
-        if send_code(email.value.strip().lower(), code):
-            sent["code"] = code
-            email.disabled = True
-            code_field.visible = True
-            register_btn.content = ft.Text(
-                "დადასტურება", size=15, weight=ft.FontWeight.BOLD
-            )
-            page.update()
-            page.show_dialog(ft.SnackBar(ft.Text("კოდი გაიგზავნა მეილზე")))
-        else:
-            page.show_dialog(ft.SnackBar(ft.Text("მეილის გაგზავნა ვერ მოხერხდა")))
+
+        nick_name.disabled = True
+        email.disabled = True
+        password.disabled = True
+        confirm.disabled = True
+        register_btn.disabled = True
+        register_btn.content = ft.Row(
+            [
+                ft.ProgressRing(width=18, height=18, stroke_width=2, color=ft.Colors.WHITE),
+                ft.Text("იგზავნება...", size=15, weight=ft.FontWeight.BOLD),
+            ],
+            alignment=ft.MainAxisAlignment.CENTER,
+            spacing=8,
+        )
+        page.update()
+
+        async def send_verification_email():
+            try:
+                ok = await send_code_async(pending_email, code)
+            except Exception:
+                ok = False
+
+            if background not in page.controls:
+                return
+
+            register_btn.disabled = False
+            if ok:
+                sent["code"] = code
+                sent["name"] = pending_name
+                sent["email"] = pending_email
+                sent["password"] = pending_password
+                code_field.visible = True
+                register_btn.content = ft.Text(
+                    "დადასტურება", size=15, weight=ft.FontWeight.BOLD
+                )
+                page.update()
+                page.show_dialog(ft.SnackBar(ft.Text("კოდი გაიგზავნა მეილზე")))
+            else:
+                nick_name.disabled = False
+                email.disabled = False
+                password.disabled = False
+                confirm.disabled = False
+                register_btn.content = ft.Text(
+                    "რეგისტრაცია", size=15, weight=ft.FontWeight.BOLD
+                )
+                page.update()
+                page.show_dialog(ft.SnackBar(ft.Text("მეილის გაგზავნა ვერ მოხერხდა")))
+
+        page.run_task(send_verification_email)
 
        # ----- ღილაკები ------
     register_btn = ft.Button(
