@@ -2,6 +2,7 @@ import flet as ft
 import customer_db as db
 from register_page import register_page 
 from main_window import main_window 
+from customer_db import check_login
 
 def main(page: ft.Page):
     # ---------- გვერდის პარამეტრები ----------
@@ -85,18 +86,30 @@ def main(page: ft.Page):
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         spacing=4,
     )
+    
+    
+    # --------- login-ის შემოწმება ----------
+    def on_login_click(e):
+        if not email.value or not password.value:
+            page.show_dialog(ft.SnackBar(ft.Text("გთხოვთ შეავსოთ ყველა ველი")))
+            return
+        if not db.check_login(email.value.strip().lower(), password.value):
+            page.show_dialog(ft.SnackBar(ft.Text("მეილი ან პაროლი არასწორია")))
+        else:
+            main_window(page, go_back)
+
 
     # ---------- ღილაკები ----------
-
     # მთავარი "შესვლა" ღილაკი
     login_btn = ft.Button(
         content=ft.Text("შესვლა", size=15, weight=ft.FontWeight.BOLD),
         height=48,
-        width=float("inf"),                      # მაქსიმალური სიგანე (მთელ ბარათზე)
+        width=float("inf"),
+        on_click=on_login_click,       
         style=ft.ButtonStyle(
             bgcolor=ft.Colors.INDIGO_500,        # ღილაკის ფონის ფერი
             color=ft.Colors.WHITE,               # ტექსტის ფერი
-            shape=ft.RoundedRectangleBorder(radius=14),  # მომრგვალებული კუთხეები
+            shape=ft.RoundedRectangleBorder(radius=14),  
         ),
     )
 

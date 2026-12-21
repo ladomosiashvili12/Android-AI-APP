@@ -3,8 +3,8 @@ import secrets
 import smtplib
 from email.message import EmailMessage
 import ssl
-
 from email_validator import validate_email, EmailNotValidError
+from customer_db import check_login
 
 import os
 from dotenv import load_dotenv
@@ -88,3 +88,4 @@ def send_code(to_email, code):
             print(f"მეილის გაგზავნის შეცდომა ({mode}): {type(e).__name__}: {e}")
 
     return False
+

@@ -40,10 +40,11 @@ def register_user(name, email, password):
         return False
 
 # ლოგინის შემოწმება
+# ლოგინის შემოწმება
 def check_login(email, password):
     with get_connection() as conn:
         row = conn.execute(
-            "select password_hash, salt from customers where email = ?", 
+            "select password, salt from customers where email = ?",  # <-- password_hash-ის ნაცვლად password
             (email.strip().lower(),),
         ).fetchone()
     if row is None:
